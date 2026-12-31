@@ -1,4 +1,4 @@
-//! Embedded translation catalog loader (`en` baseline + `ru`) with strict key parity.
+//! Embedded Sony translation catalogs with English fallback.
 
 use open_audioctl_contract::{ContractError, LocaleCatalog, ResolvedCatalog};
 use open_audioctl_driver_runtime::FirmwareJobState;
@@ -12,10 +12,27 @@ use open_audioctl_sony::protocol::power::ChargingState;
 ///
 /// Returns [`serde_json::Error`] if a compiled-in JSON catalog is malformed.
 pub fn load_catalog() -> Result<LocaleCatalog, serde_json::Error> {
-    open_audioctl_driver_runtime::i18n::load_catalog(
-        include_str!("../../i18n/en.json"),
-        include_str!("../../i18n/ru.json"),
-    )
+    let mut catalog = LocaleCatalog::new();
+    for (tag, json) in [
+        ("en", include_str!("../../i18n/en.json")),
+        ("ru", include_str!("../../i18n/ru.json")),
+        ("zh-CN", include_str!("../../i18n/zh-CN.json")),
+        ("zh-TW", include_str!("../../i18n/zh-TW.json")),
+        ("ja", include_str!("../../i18n/ja.json")),
+        ("ko", include_str!("../../i18n/ko.json")),
+        ("ar", include_str!("../../i18n/ar.json")),
+        ("es", include_str!("../../i18n/es.json")),
+        ("fr", include_str!("../../i18n/fr.json")),
+        ("de", include_str!("../../i18n/de.json")),
+        ("pt", include_str!("../../i18n/pt.json")),
+        ("it", include_str!("../../i18n/it.json")),
+        ("tr", include_str!("../../i18n/tr.json")),
+        ("pl", include_str!("../../i18n/pl.json")),
+        ("uk", include_str!("../../i18n/uk.json")),
+    ] {
+        catalog.insert_json(tag, json)?;
+    }
+    Ok(catalog)
 }
 
 /// Localize a Sony EQ preset ID using the resolved catalog.
@@ -217,20 +234,35 @@ mod tests {
         let catalog = load_catalog().expect("embedded catalogs must parse");
         catalog
             .validate_completeness()
-            .expect("en and ru catalogs must contain exact non-empty matching keys");
-
-        let ru = catalog.for_locale(&Locale::parse("ru_RU.UTF-8"));
-        assert_eq!(ru.locale_tag(), "ru");
+            .expect("all catalogs must contain exact non-empty matching keys");
         assert_eq!(
-            tr(&ru, "section.noise.title").expect("ru title"),
-            "Шумоподавление"
+            catalog.locales(),
+            [
+                "ar", "de", "en", "es", "fr", "it", "ja", "ko", "pl", "pt", "ru", "tr", "uk", "zh-CN",
+                "zh-TW",
+            ]
         );
+    }
 
-        let en = catalog.for_locale(&Locale::parse("zz_ZZ"));
-        assert_eq!(en.locale_tag(), "en");
-        assert_eq!(
-            tr(&en, "section.noise.title").expect("en title"),
-            "Noise Control"
-        );
+    #[test]
+    fn posix_locales_resolve_localized_noise_control_titles() {
+        let catalog = load_catalog().expect("embedded catalogs must parse");
+        for (locale, tag, title) in [
+            ("ru_RU.UTF-8", "ru", "Шумоподавление"),
+            ("zh_CN.UTF-8", "zh-CN", "噪声控制"),
+            ("zh_TW.UTF-8", "zh-TW", "噪音控制"),
+            ("ja_JP.UTF-8", "ja", "ノイズコントロール"),
+            ("ko_KR.UTF-8", "ko", "소음 제어"),
+            ("ar_SA.UTF-8", "ar", "التحكم في الضوضاء"),
+            ("zz_ZZ", "en", "Noise Control"),
+        ] {
+            let view = catalog.for_locale(&Locale::parse(locale));
+            assert_eq!(view.locale_tag(), tag, "locale {locale}");
+            assert_eq!(
+                tr(&view, "section.noise.title").expect("noise control title"),
+                title,
+                "locale {locale}"
+            );
+        }
     }
 }
