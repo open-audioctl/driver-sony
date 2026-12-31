@@ -1,7 +1,7 @@
 # Maintainer: open-audioctl maintainers
 
 pkgname=open-audioctl-driver-sony
-pkgver=1.0.0
+pkgver=1.1.1
 pkgrel=1
 pkgdesc='Sony audio devices (MDR v2 / FOTA) driver for open-audioctl'
 arch=('x86_64')

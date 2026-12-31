@@ -238,8 +238,8 @@ mod tests {
         assert_eq!(
             catalog.locales(),
             [
-                "ar", "de", "en", "es", "fr", "it", "ja", "ko", "pl", "pt", "ru", "tr", "uk", "zh-CN",
-                "zh-TW",
+                "ar", "de", "en", "es", "fr", "it", "ja", "ko", "pl", "pt", "ru", "tr", "uk",
+                "zh-CN", "zh-TW",
             ]
         );
     }
