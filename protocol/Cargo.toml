@@ -1,0 +1,27 @@
+[package]
+name = "open-audioctl-sony"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+description = "OS-agnostic Sony MDR v2 and Airoha FOTA protocol library for open-audioctl"
+readme = "../README.md"
+keywords = ["audio", "headphones", "bluetooth", "protocol"]
+categories = ["multimedia::audio", "hardware-support"]
+
+[lints]
+workspace = true
+
+[dependencies]
+open-audioctl-airoha = { workspace = true }
+open-audioctl-contract = { workspace = true }
+open-audioctl-transport = { workspace = true }
+openssl = { workspace = true }
+quick-xml = { workspace = true }
+serde = { workspace = true }
+
+[dev-dependencies]
+open-audioctl-transport = { workspace = true, features = ["test-util"] }
+serde_json = { workspace = true }
+tokio = { version = "1", features = ["rt", "time", "io-util", "macros", "sync", "test-util"] }
