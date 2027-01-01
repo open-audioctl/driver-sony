@@ -3,6 +3,11 @@
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and uses [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2027-01-01
+
+### Changed
+- Recognize WH-1000XM6 devices with the Sony name prefix and verified Bluetooth device IDs. Reject conflicting names or incomplete device information.
+
 ## [1.1.2] - 2026-12-31
 
 ### Fixed
