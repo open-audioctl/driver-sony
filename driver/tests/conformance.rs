@@ -324,7 +324,7 @@ fn candidate(name: &str, modalias: Option<&str>) -> DiscoveredDevice {
 
 #[test]
 fn sony_prefilter_admits_supported_names_and_hardware() {
-    let manifest = open_audioctl_conformance::validate_manifest_toml(include_str!("../../manifest.toml")).expect("manifest");
+    let manifest = open_audioctl_conformance::validate_manifest_toml(MANIFEST_TOML).expect("manifest");
     let driver = SonyDriver::fixture(None, ActiveJobTracker::new()).expect("fixture driver");
 
     for (name, modalias) in [
@@ -344,7 +344,7 @@ fn sony_prefilter_admits_supported_names_and_hardware() {
 
 #[test]
 fn sony_probe_requires_original_model_name_and_complete_supported_modalias() {
-    let manifest = open_audioctl_conformance::validate_manifest_toml(include_str!("../../manifest.toml")).expect("manifest");
+    let manifest = open_audioctl_conformance::validate_manifest_toml(MANIFEST_TOML).expect("manifest");
     let driver = SonyDriver::fixture(None, ActiveJobTracker::new()).expect("fixture driver");
     let mut alias_only = candidate("", Some(USB_MODALIAS));
     if let DiscoveredTransport::Bluetooth { alias, .. } = &mut alias_only.transport {
