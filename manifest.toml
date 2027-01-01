@@ -11,5 +11,5 @@ uuids = [
   "96cc203e-5068-46ad-b32d-e316f5e069ba",
   "956c7b26-d49a-4ba8-b03f-b17d393cb6e2",
 ]
-name_prefixes = ["WH-1000XM6", "LE_WH-1000XM6"]
-modalias_prefixes = ["bluetooth:v054Cp", "usb:v054Cp"]
+name_prefixes = ["WH-1000XM6", "LE_WH-1000XM6", "Sony WH-1000XM6", "Sony LE_WH-1000XM6"]
+modalias_prefixes = ["usb:v054Cp0F8Ad", "bluetooth:v054Cp0F12d", "bluetooth:v054Cp0F8Ad"]

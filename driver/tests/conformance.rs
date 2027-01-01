@@ -298,3 +298,92 @@ async fn confirm_gated_writes_stale_curve_revision_and_metrics_behave_strictly()
     session.close().await;
     let _ = Arc::new(driver);
 }
+
+const USB_MODALIAS: &str = "usb:v054Cp0F8Ad0100";
+const BT_MODALIAS: &str = "bluetooth:v054Cp0F12d0100";
+const BT_0F8A_MODALIAS: &str = "bluetooth:v054Cp0F8Ad0100";
+const XM6: &str = "WH-1000XM6";
+
+fn candidate(name: &str, modalias: Option<&str>) -> DiscoveredDevice {
+    DiscoveredDevice {
+        endpoint_id: "bt:02:00:00:00:00:01".to_owned(),
+        transport: DiscoveredTransport::Bluetooth {
+            address: "02:00:00:00:00:01".to_owned(),
+            name: name.to_owned(),
+            alias: None,
+            modalias: modalias.map(str::to_owned),
+            uuids: vec![SONY_MDR_V2_UUID.to_owned()],
+            company_ids: Vec::new(),
+            connected: true,
+            paired: true,
+            blocked: false,
+            battery_percent: None,
+        },
+    }
+}
+
+#[test]
+fn sony_prefilter_admits_supported_names_and_hardware() {
+    let manifest = open_audioctl_conformance::validate_manifest_toml(include_str!("../../manifest.toml")).expect("manifest");
+    let driver = SonyDriver::fixture(None, ActiveJobTracker::new()).expect("fixture driver");
+
+    for (name, modalias) in [
+        (XM6, USB_MODALIAS),
+        (XM6, BT_MODALIAS),
+        ("LE_WH-1000XM6", BT_MODALIAS),
+        ("Sony WH-1000XM6", BT_MODALIAS),
+        ("sony wh-1000xm6", USB_MODALIAS),
+        ("LE_WH-1000XM6", BT_0F8A_MODALIAS),
+    ] {
+        let device = candidate(name, Some(modalias));
+        assert!(manifest.matches(&device), "prefilter: {name}, {modalias}");
+        let descriptor = driver.probe(&device).expect("supported model must probe");
+        assert_eq!(descriptor.model, "wh-1000xm6");
+    }
+}
+
+#[test]
+fn sony_probe_requires_original_model_name_and_complete_supported_modalias() {
+    let manifest = open_audioctl_conformance::validate_manifest_toml(include_str!("../../manifest.toml")).expect("manifest");
+    let driver = SonyDriver::fixture(None, ActiveJobTracker::new()).expect("fixture driver");
+    let mut alias_only = candidate("", Some(USB_MODALIAS));
+    if let DiscoveredTransport::Bluetooth { alias, .. } = &mut alias_only.transport {
+        *alias = Some(XM6.to_owned());
+    }
+    let mut blocked_device = candidate(XM6, Some(BT_MODALIAS));
+    if let DiscoveredTransport::Bluetooth { blocked, .. } = &mut blocked_device.transport {
+        *blocked = true;
+    }
+    let mut disconnected_device = candidate(XM6, Some(BT_MODALIAS));
+    if let DiscoveredTransport::Bluetooth { connected, .. } = &mut disconnected_device.transport {
+        *connected = false;
+    }
+    let mut without_mdr = candidate(XM6, Some(BT_MODALIAS));
+    if let DiscoveredTransport::Bluetooth { uuids, .. } = &mut without_mdr.transport {
+        *uuids = vec!["0000110b-0000-1000-8000-00805f9b34fb".to_owned()];
+    }
+
+    for device in [
+        alias_only,
+        blocked_device,
+        disconnected_device,
+        without_mdr,
+        candidate("Sony WH-1000XM5", Some(BT_MODALIAS)),
+        candidate("Sony WH-1000XM6 Pro", Some(BT_MODALIAS)),
+        candidate(XM6, None),
+        candidate(XM6, Some("usb:v054Cp0E63d0100")),
+        candidate(XM6, Some("bluetooth:v054Cp0E63d0100")),
+        candidate(XM6, Some("usb:v054Cp0F8A")),
+        candidate(XM6, Some("bluetooth:v054Cp0F12d0100extra")),
+        candidate(XM6, Some("bluetooth:v054Cp0F12dNOTH")),
+    ] {
+        assert!(driver.probe(&device).is_none(), "probe accepted {device:?}");
+    }
+
+    for modalias in ["usb:v054Cp0E63d0100", "bluetooth:v054Cp0E63d0100"] {
+        assert!(
+            !manifest.matches(&candidate(XM6, Some(modalias))),
+            "prefilter accepted {modalias}"
+        );
+    }
+}

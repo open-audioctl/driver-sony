@@ -17,10 +17,8 @@ pub const SONY_RFCOMM_CHANNEL: u8 = 9;
 
 /// Exact WH-1000XM6 USB-sourced `BlueZ` modalias prefix (Sony VID `0x054C`, XM6 PID `0x0F8A`).
 pub const WH1000XM6_USB_MODALIAS_PREFIX: &str = "usb:v054cp0f8a";
-/// Sony Bluetooth-sourced `BlueZ` modalias prefix (Sony VID `0x054C`).
-pub const SONY_BT_MODALIAS_PREFIX: &str = "bluetooth:v054cp";
-/// Sony USB-sourced `BlueZ` modalias prefix (Sony VID `0x054C`).
-pub const SONY_USB_MODALIAS_PREFIX: &str = "usb:v054cp";
+const WH1000XM6_BT_MODALIAS_PREFIX: &str = "bluetooth:v054cp0f12";
+const WH1000XM6_BT_0F8A_MODALIAS_PREFIX: &str = "bluetooth:v054cp0f8a";
 
 const A2DP_SINK_UUID: &str = "0000110b-0000-1000-8000-00805f9b34fb";
 const HFP_UUID: &str = "0000111e-0000-1000-8000-00805f9b34fb";
@@ -174,10 +172,26 @@ pub fn dry_run(command: ModeCommand) -> Result<ModeDryRun, SonyError> {
 }
 
 fn is_xm6_name(raw: &str) -> bool {
-    let trimmed = raw.trim().to_ascii_lowercase();
-    let without_sony = trimmed.strip_prefix("sony ").unwrap_or(&trimmed);
-    let normalized = without_sony.strip_prefix("le_").unwrap_or(without_sony);
-    normalized == "wh-1000xm6"
+    let name = raw.trim();
+    [
+        "WH-1000XM6",
+        "LE_WH-1000XM6",
+        "Sony WH-1000XM6",
+        "Sony LE_WH-1000XM6",
+    ]
+    .iter()
+    .any(|expected| name.eq_ignore_ascii_case(expected))
+}
+
+fn matches_modalias(modalias: &str, prefix: &str) -> bool {
+    let Some((hardware, revision)) = modalias.split_at_checked(prefix.len()) else {
+        return false;
+    };
+    let revision = revision.as_bytes();
+    hardware.eq_ignore_ascii_case(prefix)
+        && revision.len() == 5
+        && revision[0].eq_ignore_ascii_case(&b'd')
+        && revision[1..].iter().all(u8::is_ascii_hexdigit)
 }
 
 fn has_audio_or_mdr_uuid(uuids: &[String]) -> bool {
@@ -201,9 +215,9 @@ fn has_mdr_uuid(uuids: &[String]) -> bool {
 ///
 /// Enforces:
 /// - Connected, non-blocked Bluetooth audio/MDR device.
-/// - Hardware Sony vendor modalias (`usb:v054Cp0F8A...` or `bluetooth:v054Cp...`); never accepts
-///   a merely renamed non-Sony device or alias-only rename.
-/// - Rejects conflicts between hardware PID (e.g. another Sony USB PID) and advertised model name.
+/// - Exact original WH-1000XM6 model name.
+/// - Complete Sony modalias with USB PID `0x0F8A` or Bluetooth PID `0x0F12`/`0x0F8A`.
+/// - Sony MDR UUID for Bluetooth PID `0x0F12`.
 #[must_use]
 pub fn matches_device(candidate: &DiscoveredDevice) -> bool {
     let DiscoveredTransport::Bluetooth {
@@ -218,41 +232,19 @@ pub fn matches_device(candidate: &DiscoveredDevice) -> bool {
         return false;
     };
 
-    if !*connected || *blocked || !has_audio_or_mdr_uuid(uuids) {
+    if !*connected || *blocked || !is_xm6_name(name) {
         return false;
     }
 
-    let trimmed_name = name.trim();
-    let name_matches_xm6 = if trimmed_name.is_empty() {
-        None
-    } else {
-        Some(is_xm6_name(trimmed_name))
-    };
-
-    let Some(raw_modalias) = modalias.as_deref() else {
+    let Some(modalias) = modalias.as_deref() else {
         return false;
     };
-    let lower_modalias = raw_modalias.trim().to_ascii_lowercase();
-
-    // Exact WH-1000XM6 hardware PID (either USB or Bluetooth PNP source).
-    if lower_modalias.starts_with(WH1000XM6_USB_MODALIAS_PREFIX)
-        || lower_modalias.starts_with("bluetooth:v054cp0f8a")
-    {
-        // Reject explicit model-name conflict (e.g. name="WH-1000XM5").
-        return !matches!(name_matches_xm6, Some(false));
+    if matches_modalias(modalias, WH1000XM6_BT_MODALIAS_PREFIX) {
+        return has_mdr_uuid(uuids);
     }
-
-    // Any other Sony USB PID is a different Sony model -> conflict, reject.
-    if lower_modalias.starts_with(SONY_USB_MODALIAS_PREFIX) {
-        return false;
-    }
-
-    // Bluetooth-sourced Sony modalias requires exact WH-1000XM6 name and a Sony MDR service UUID.
-    if lower_modalias.starts_with(SONY_BT_MODALIAS_PREFIX) {
-        return matches!(name_matches_xm6, Some(true)) && has_mdr_uuid(uuids);
-    }
-
-    false
+    (matches_modalias(modalias, WH1000XM6_USB_MODALIAS_PREFIX)
+        || matches_modalias(modalias, WH1000XM6_BT_0F8A_MODALIAS_PREFIX))
+        && has_audio_or_mdr_uuid(uuids)
 }
 
 #[cfg(test)]
